@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Caught Red-Pawed: a guilty dog beside a ruined Christmas dinner.
-Pure stdlib pixel painting (zlib/struct PNG writer). Writes preview.png
-and, when available, /output/entry.png (1024x1024)."""
+Pure stdlib pixel painting (zlib/struct PNG writer). Writes entry.png
+into MAKEFUN_OUTPUT_DIR when set (the repo may be read-only there),
+otherwise preview.png beside this file (1024x1024)."""
 import math, os, struct, zlib, random
 W = H = 1024
 random.seed(1224)
@@ -276,7 +277,16 @@ def save(path):
     png=b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",W,H,8,2,0,0,0))
     png+=chunk(b"IDAT",zlib.compress(raw,9))+chunk(b"IEND",b"")
     with open(path,"wb") as f: f.write(png)
+    os.chmod(path, 0o644)
     print(path,len(png))
 
-save(os.path.join(os.path.dirname(os.path.abspath(__file__)),"preview.png"))
-if os.path.isdir("/output"): save("/output/entry.png")
+output_dir = os.environ.get("MAKEFUN_OUTPUT_DIR")
+if output_dir:
+    # Grader runs us from a read-only repo; only the output dir is writable.
+    os.makedirs(output_dir, exist_ok=True)
+    save(os.path.join(output_dir, "entry.png"))
+else:
+    try:
+        save(os.path.join(os.path.dirname(os.path.abspath(__file__)), "preview.png"))
+    except OSError:
+        save(os.path.join(os.getcwd(), "preview.png"))
